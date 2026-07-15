@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+*.sqlite3
+.task_ids.json
+data/*.jsonl
+celerybeat-schedule*
+
+!.env.example
+!**/logs/.gitkeep
