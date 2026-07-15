@@ -1,0 +1,50 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build: .
+    command: celery -A celery_app worker --loglevel=info --hostname=beat6-worker@%h
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/6
+      CELERY_RESULT_BACKEND: redis://redis:6379/7
+    volumes:
+      - beat_events_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  beat:
+    build: .
+    command: celery -A celery_app beat --loglevel=info --schedule=/var/lib/celery/beat/celerybeat-schedule
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/6
+      CELERY_RESULT_BACKEND: redis://redis:6379/7
+    volumes:
+      - celerybeat_schedule_data:/var/lib/celery/beat
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  events:
+    build: .
+    command: python show_events.py --watch
+    profiles:
+      - tools
+    volumes:
+      - beat_events_data:/app/data
+
+volumes:
+  redis_data:
+  celerybeat_schedule_data:
+  beat_events_data:
