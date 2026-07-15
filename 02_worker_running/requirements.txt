@@ -1,0 +1,1 @@
+celery[redis,eventlet,gevent]==5.4.0
