@@ -1,0 +1,17 @@
+[Unit]
+Description=Celery Beat
+After=network.target redis.service
+
+[Service]
+Type=simple
+User=celery
+Group=celery
+WorkingDirectory=/srv/celery-app
+EnvironmentFile=/etc/celery.env
+ExecStart=/srv/celery-app/.venv/bin/celery -A celery_app beat --loglevel=${CELERY_LOG_LEVEL} --schedule=/var/run/celery/celerybeat-schedule
+Restart=always
+RestartSec=10
+RuntimeDirectory=celery
+
+[Install]
+WantedBy=multi-user.target

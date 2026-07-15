@@ -1,0 +1,35 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    environment:
+      BROKER_URL: pyamqp://guest:guest@rabbitmq:5672//
+      RESULT_BACKEND: rpc://
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  beat:
+    environment:
+      BROKER_URL: pyamqp://guest:guest@rabbitmq:5672//
+      RESULT_BACKEND: rpc://
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  client:
+    environment:
+      BROKER_URL: pyamqp://guest:guest@rabbitmq:5672//
+      RESULT_BACKEND: rpc://
+    depends_on:
+      rabbitmq:
+        condition: service_healthy

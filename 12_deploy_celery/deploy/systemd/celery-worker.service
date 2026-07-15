@@ -1,0 +1,19 @@
+[Unit]
+Description=Celery Worker
+After=network.target redis.service
+
+[Service]
+Type=simple
+User=celery
+Group=celery
+WorkingDirectory=/srv/celery-app
+EnvironmentFile=/etc/celery.env
+ExecStart=/srv/celery-app/.venv/bin/celery -A celery_app worker --loglevel=${CELERY_LOG_LEVEL} --concurrency=${CELERY_WORKER_CONCURRENCY} -Q ${CELERY_WORKER_QUEUES}
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

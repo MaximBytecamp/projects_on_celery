@@ -1,0 +1,82 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: .
+    command:
+      - celery
+      - -A
+      - celery_app
+      - worker
+      - --loglevel=${CELERY_LOG_LEVEL:-info}
+      - --concurrency=${CELERY_WORKER_CONCURRENCY:-2}
+      - -Q
+      - ${CELERY_WORKER_QUEUES:-default,scheduled}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BROKER_URL: ${BROKER_URL:-redis://redis:6379/0}
+      RESULT_BACKEND: ${RESULT_BACKEND:-redis://redis:6379/1}
+      CELERY_LOG_LEVEL: ${CELERY_LOG_LEVEL:-info}
+      CELERY_WORKER_CONCURRENCY: ${CELERY_WORKER_CONCURRENCY:-2}
+      CELERY_WORKER_QUEUES: ${CELERY_WORKER_QUEUES:-default,scheduled}
+      CELERY_WORKER_PREFETCH_MULTIPLIER: ${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
+      CELERY_RESULT_EXPIRES: ${CELERY_RESULT_EXPIRES:-3600}
+      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-Europe/Moscow}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  beat:
+    build: .
+    command:
+      - celery
+      - -A
+      - celery_app
+      - beat
+      - --loglevel=${CELERY_LOG_LEVEL:-info}
+      - --schedule=/tmp/celerybeat-schedule
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BROKER_URL: ${BROKER_URL:-redis://redis:6379/0}
+      RESULT_BACKEND: ${RESULT_BACKEND:-redis://redis:6379/1}
+      CELERY_LOG_LEVEL: ${CELERY_LOG_LEVEL:-info}
+      CELERY_WORKER_PREFETCH_MULTIPLIER: ${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
+      CELERY_RESULT_EXPIRES: ${CELERY_RESULT_EXPIRES:-3600}
+      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-Europe/Moscow}
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  client:
+    build: .
+    command: python send_demo.py --wait
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BROKER_URL: ${BROKER_URL:-redis://redis:6379/0}
+      RESULT_BACKEND: ${RESULT_BACKEND:-redis://redis:6379/1}
+      CELERY_WORKER_PREFETCH_MULTIPLIER: ${CELERY_WORKER_PREFETCH_MULTIPLIER:-1}
+      CELERY_RESULT_EXPIRES: ${CELERY_RESULT_EXPIRES:-3600}
+      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-Europe/Moscow}
+    depends_on:
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    profiles:
+      - tools
