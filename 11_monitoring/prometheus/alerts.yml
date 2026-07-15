@@ -1,0 +1,38 @@
+groups:
+  - name: celery-monitoring-demo
+    rules:
+      - alert: FlowerTargetDown
+        expr: up{job="flower"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: Flower target is down
+          description: Prometheus cannot scrape Flower metrics.
+
+      - alert: CeleryWorkerOffline
+        expr: sum(flower_worker_online) < 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: No Celery workers online
+          description: Flower does not report any online Celery worker.
+
+      - alert: CeleryTaskFailuresDetected
+        expr: sum(rate(flower_events_total{type="task-failed"}[1m])) > 0
+        for: 15s
+        labels:
+          severity: warning
+        annotations:
+          summary: Celery task failures detected
+          description: Flower is reporting failed task events.
+
+      - alert: CeleryHighAverageRuntime
+        expr: sum(rate(flower_task_runtime_seconds_sum[1m])) / sum(rate(flower_task_runtime_seconds_count[1m])) > 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Celery average task runtime is high
+          description: Average task runtime reported by Flower is above 3 seconds.
